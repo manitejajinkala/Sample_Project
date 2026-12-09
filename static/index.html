@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resolve24 — 24-Hour Society Problem Resolution Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="/" class="brand" aria-label="Resolve24 Home">
+        <span class="brand-mark" aria-hidden="true">24h</span>
+        <span class="brand-text">
+          <strong>Resolve24</strong>
+          <small>Civic Rapid Response</small>
+        </span>
+      </a>
+
+      <div class="topbar-actions">
+        <div class="mode-switch" role="group" aria-label="Portal Mode">
+          <button type="button" class="mode-btn active" data-mode="citizen">
+            Citizen Feed
+          </button>
+          <button type="button" class="mode-btn" data-mode="responder">
+            Responder Desk
+          </button>
+        </div>
+        <button type="button" id="openReportBtn" class="btn btn-primary">
+          + Report Problem
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="hero-panel">
+      <div class="hero-copy">
+        <div class="sla-pill">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          24-Hour Resolution Guarantee Active
+        </div>
+        <h1>Report society problems. Track real-time resolution in 24 hours.</h1>
+        <p>
+          Water leaks, streetlight outages, overflowing waste, potholes, or safety hazards —
+          every report starts a live 24-hour countdown and auto-dispatches a rapid field crew.
+        </p>
+        <div class="hero-steps">
+          <div class="step-chip"><span>1</span> Report in 30 sec</div>
+          <div class="step-chip"><span>2</span> Auto-routed to unit</div>
+          <div class="step-chip"><span>3</span> Resolved &lt; 24 hrs</div>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="kpiGrid" aria-live="polite">
+        <article class="kpi-card">
+          <span class="kpi-label">Active Tickets</span>
+          <strong class="kpi-value" id="statActive">—</strong>
+          <span class="kpi-sub">Live 24h countdowns</span>
+        </article>
+        <article class="kpi-card kpi-urgent">
+          <span class="kpi-label">Urgent (&lt;4h left)</span>
+          <strong class="kpi-value" id="statUrgent">—</strong>
+          <span class="kpi-sub">Priority dispatch</span>
+        </article>
+        <article class="kpi-card kpi-success">
+          <span class="kpi-label">24h SLA Rate</span>
+          <strong class="kpi-value" id="statSlaRate">—</strong>
+          <span class="kpi-sub"><span id="statResolved24h">0</span> resolved on time</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Avg Fix Time</span>
+          <strong class="kpi-value" id="statAvgHours">—</strong>
+          <span class="kpi-sub">Target &le; 24.0 hrs</span>
+        </article>
+      </div>
+    </section>
+
+    <section class="responder-banner hidden" id="responderBanner">
+      <div>
+        <strong>Responder Command Desk Active</strong>
+        <p>Select any ticket below to assign field crews, update live progress, or mark issues resolved within the 24-hour SLA.</p>
+      </div>
+      <span class="badge badge-info">Field Ops Mode</span>
+    </section>
+
+    <section class="controls-bar" aria-label="Filter society issues">
+      <div class="status-tabs" id="statusTabs" role="tablist">
+        <button type="button" class="tab-btn active" data-status="All">All</button>
+        <button type="button" class="tab-btn" data-status="Active">Active</button>
+        <button type="button" class="tab-btn" data-status="Reported">Reported</button>
+        <button type="button" class="tab-btn" data-status="Assigned">Assigned</button>
+        <button type="button" class="tab-btn" data-status="In Progress">In Progress</button>
+        <button type="button" class="tab-btn" data-status="Resolved">Resolved</button>
+      </div>
+
+      <div class="filter-inputs">
+        <label class="sr-only" for="searchInput">Search issues</label>
+        <input
+          type="search"
+          id="searchInput"
+          placeholder="Search street, ticket ID (R24-...), or issue..."
+        />
+
+        <label class="sr-only" for="categoryFilter">Category</label>
+        <select id="categoryFilter">
+          <option value="All">All Categories</option>
+          <option value="Water Supply">Water Supply</option>
+          <option value="Power & Streetlights">Power & Streetlights</option>
+          <option value="Sanitation & Waste">Sanitation & Waste</option>
+          <option value="Roads & Potholes">Roads & Potholes</option>
+          <option value="Drainage & Flooding">Drainage & Flooding</option>
+          <option value="Public Safety">Public Safety</option>
+          <option value="Parks & Noise">Parks & Noise</option>
+        </select>
+
+        <label class="sr-only" for="sortFilter">Sort by</label>
+        <select id="sortFilter">
+          <option value="urgent">Most Urgent (24h SLA)</option>
+          <option value="newest">Newest Reported</option>
+          <option value="upvotes">Most Confirmed</option>
+        </select>
+      </div>
+    </section>
+
+    <section aria-label="Reported society issues">
+      <div id="issuesGrid" class="issues-grid"></div>
+      <div id="emptyState" class="empty-state hidden">
+        <h3>No matching society issues found</h3>
+        <p>Try clearing your filters or report a new issue to start a 24-hour resolution timer.</p>
+        <button type="button" class="btn btn-primary" id="emptyReportBtn">+ Report a Problem</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Report Problem Modal -->
+  <div class="modal-backdrop hidden" id="reportModal" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-sla">24-Hour SLA Ticket</span>
+          <h2 id="reportModalTitle">Report a Society Problem</h2>
+        </div>
+        <button type="button" class="icon-close" data-close="reportModal" aria-label="Close modal">&times;</button>
+      </div>
+
+      <form id="reportForm" class="modal-form">
+        <div class="form-row">
+          <div class="field">
+            <label for="issueTitle">Problem Summary *</label>
+            <input
+              type="text"
+              id="issueTitle"
+              name="title"
+              required
+              minlength="5"
+              maxlength="140"
+              placeholder="e.g., Broken water main flooding Maple Street"
+            />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="issueCategory">Category *</label>
+            <select id="issueCategory" name="category" required>
+              <option value="">Select category...</option>
+              <option value="Water Supply">Water Supply</option>
+              <option value="Power & Streetlights">Power & Streetlights</option>
+              <option value="Sanitation & Waste">Sanitation & Waste</option>
+              <option value="Roads & Potholes">Roads & Potholes</option>
+              <option value="Drainage & Flooding">Drainage & Flooding</option>
+              <option value="Public Safety">Public Safety</option>
+              <option value="Parks & Noise">Parks & Noise</option>
+            </select>
+            <small class="field-hint" id="autoTeamHint">Auto-routed to rapid response unit</small>
+          </div>
+
+          <div class="field">
+            <label for="issuePriority">Urgency *</label>
+            <select id="issuePriority" name="priority" required>
+              <option value="Critical">Critical (Safety / Major Outage)</option>
+              <option value="High" selected>High (Disruptive Civic Issue)</option>
+              <option value="Normal">Normal (Standard 24h Fix)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="issueLocation">Exact Location / Landmark *</label>
+          <input
+            type="text"
+            id="issueLocation"
+            name="location"
+            required
+            minlength="3"
+            maxlength="160"
+            placeholder="Street name, block, sector, or nearest landmark"
+          />
+        </div>
+
+        <div class="field">
+          <label for="issueDescription">Detailed Description *</label>
+          <textarea
+            id="issueDescription"
+            name="description"
+            rows="3"
+            required
+            minlength="10"
+            maxlength="1500"
+            placeholder="Describe what happened, how many residents are affected, and any access details..."
+          ></textarea>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="reporterName">Your Name *</label>
+            <input
+              type="text"
+              id="reporterName"
+              name="reporter_name"
+              required
+              minlength="2"
+              maxlength="80"
+              placeholder="e.g., Rohan Mehta"
+            />
+          </div>
+          <div class="field">
+            <label for="reporterContact">Phone or Email (Optional)</label>
+            <input
+              type="text"
+              id="reporterContact"
+              name="reporter_contact"
+              maxlength="100"
+              placeholder="For SMS/email status alerts"
+            />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="issuePhoto">Attach Photo Evidence (Optional, max 3MB)</label>
+          <div class="upload-box">
+            <input type="file" id="issuePhoto" accept="image/png,image/jpeg,image/webp,image/gif" />
+            <div id="photoPreviewWrap" class="photo-preview-wrap hidden">
+              <img id="photoPreviewImg" alt="Uploaded issue preview" />
+              <button type="button" id="clearPhotoBtn" class="btn-link">Remove photo</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-error hidden" id="reportError" role="alert"></div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="reportModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="submitReportBtn">
+            Submit &amp; Start 24h Timer
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Issue Details & Responder Modal -->
+  <div class="modal-backdrop hidden" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <div class="detail-badges" id="detailBadges"></div>
+          <h2 id="detailTitle">Issue Details</h2>
+        </div>
+        <button type="button" class="icon-close" data-close="detailModal" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="detail-body" id="detailBody"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
