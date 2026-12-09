@@ -1,0 +1,5 @@
+resolve24.db
+uploads/
+__pycache__/
+*.pyc
+.vercel/

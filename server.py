@@ -16,9 +16,11 @@ import uuid
 from urllib.parse import parse_qs, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent
-STATIC_DIR = BASE_DIR / "static"
-UPLOAD_DIR = BASE_DIR / "uploads"
-DB_PATH = BASE_DIR / "resolve24.db"
+STATIC_DIR = BASE_DIR / "public"
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
+DATA_DIR = Path("/tmp") if IS_VERCEL else BASE_DIR
+UPLOAD_DIR = DATA_DIR / "uploads"
+DB_PATH = DATA_DIR / "resolve24.db"
 
 VALID_CATEGORIES = {
     "Water Supply",
@@ -44,6 +46,7 @@ CATEGORY_TEAMS = {
 }
 
 DB_LOCK = threading.Lock()
+_DB_READY = False
 
 
 def utc_now() -> datetime:
@@ -113,6 +116,14 @@ def init_db() -> None:
             conn.commit()
         finally:
             conn.close()
+
+
+def ensure_db() -> None:
+    """Ensure the SQLite schema and seed data exist (safe for serverless cold starts)."""
+    global _DB_READY
+    if not _DB_READY or not DB_PATH.exists():
+        init_db()
+        _DB_READY = True
 
 
 def seed_sample_data(conn: sqlite3.Connection) -> None:
@@ -333,6 +344,9 @@ def save_data_url_image(data_url: str) -> str:
     if len(raw) > 3 * 1024 * 1024:
         raise ValueError("Image size exceeds 3 MB limit.")
 
+    if IS_VERCEL:
+        return data_url
+
     filename = f"{uuid.uuid4().hex}{ext}"
     target = UPLOAD_DIR / filename
     target.write_bytes(raw)
@@ -469,6 +483,7 @@ class Resolve24Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         """Route GET requests to API handlers or static files."""
+        ensure_db()
         parsed = urlparse(self.path)
         path = parsed.path
 
@@ -502,6 +517,7 @@ class Resolve24Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         """Route POST requests to create issues, upvotes, or timeline updates."""
+        ensure_db()
         path = urlparse(self.path).path
 
         if path == "/api/issues":
@@ -530,6 +546,7 @@ class Resolve24Handler(BaseHTTPRequestHandler):
 
     def do_PATCH(self) -> None:
         """Route PATCH requests to update issue status, team, or resolution notes."""
+        ensure_db()
         path = urlparse(self.path).path
         if path.startswith("/api/issues/"):
             issue_id = self.parse_issue_id(path.removeprefix("/api/issues/"))
